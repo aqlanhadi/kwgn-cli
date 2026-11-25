@@ -12,7 +12,7 @@ async function render() {
     return;
   }
   if (s.offline) {
-    $("lead").innerHTML = `${s.exchanges} pages read, but kwgn-ledger isn't answering at ${esc(s.server)} (${esc(s.offline)}). Start it with <code>kwgn-ledger serve</code>; nothing is lost meanwhile.`;
+    $("lead").innerHTML = `${s.exchanges} pages read, but kwgn-ledger isn't answering at ${esc(s.server)} (${esc(s.offline)}). Is Tailscale on? Nothing is lost meanwhile.`;
     return;
   }
   const p = s.preview;

@@ -1,6 +1,7 @@
 // Keeps the capture of this visit (in session storage: gone when Chrome
-// closes) and talks to kwgn-ledger on this Mac.
-const DEFAULT_SERVER = "http://127.0.0.1:8484";
+// closes) and talks to kwgn-ledger: by default the main copy on hub.local,
+// reachable through Tailscale (change it under "kwgn-ledger address").
+const DEFAULT_SERVER = "https://your-hub.your-tailnet.ts.net";
 const STALE_MS = 30 * 60 * 1000; // a capture untouched this long is a previous visit
 let queue = Promise.resolve();
 

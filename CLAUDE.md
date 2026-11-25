@@ -128,7 +128,9 @@ on `/api/m2u/*` only) runs in the owner's Chrome. `hook.js` does nothing while t
 afterwards it copies the responses of `m2uDashboardNavigation.do` (accounts, balances, card statement date)
 and `m2uAccountInfoTransHistory2.do` (history; `transactionType=unsettledTransactions` is a card's pending
 list), keeping only the request fields in `keptParams`. `worker.js` keeps the visit in session storage and
-posts it to kwgn-ledger (`/api/m2u/preview` for the popup's hints, `/api/m2u/capture` to save and import).
+posts it to kwgn-ledger (`/api/m2u/preview` for the popup's hints, `/api/m2u/capture` to save and import),
+by default the main copy on hub.local (`https://your-hub.your-tailnet.ts.net`, so Tailscale must be on); the popup
+can point it elsewhere.
 
 - `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
   followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,
