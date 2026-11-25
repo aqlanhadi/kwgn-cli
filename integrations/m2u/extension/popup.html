@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px -apple-system, system-ui, sans-serif; width: 360px; margin: 0; padding: 12px 14px; color: #1d2320; }
+  h1 { font-size: 14px; margin: 0 0 2px; }
+  .muted { color: #6b746f; }
+  .small { font-size: 11px; }
+  ul { list-style: none; padding: 0; margin: 10px 0; }
+  li { padding: 5px 0; border-top: 1px solid #e6e9e7; }
+  li b { font-weight: 600; }
+  .ok { color: #2f6f4f; } .todo { color: #9a6a00; } .bad { color: #a33; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #2f6f4f; background: #2f6f4f; color: #fff; cursor: pointer; }
+  button.ghost { background: none; color: #2f6f4f; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px 6px; }
+  details { margin-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>kwgn · Maybank2u</h1>
+  <div id="lead" class="muted">Loading…</div>
+  <ul id="accounts"></ul>
+  <div id="msg"></div>
+  <div class="row">
+    <button id="save" disabled>Send to kwgn-ledger</button>
+    <button id="reset" class="ghost">Start over</button>
+  </div>
+  <details>
+    <summary class="muted small">kwgn-ledger address</summary>
+    <div class="row"><input id="server"><button id="setServer" class="ghost">Use</button></div>
+  </details>
+  <script src="popup.js"></script>
+</body>
+</html>

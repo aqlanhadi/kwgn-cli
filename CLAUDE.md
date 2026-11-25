@@ -8,7 +8,8 @@ Guidance for Claude Code in this repository.
 It is a Go module (`github.com/aqlanhadi/kwgn`) with three faces:
 
 - a **library**, `extractor.ExtractFile` / `extractor.ExtractDir`, which kwgn-ledger imports;
-- a **CLI**: `kwgn extract` (JSON to stdout), `kwgn serve` (HTTP `POST /extract`), and `kwgn tng` (portal sync);
+- a **CLI**: `kwgn extract` (JSON to stdout), `kwgn serve` (HTTP `POST /extract`), `kwgn tng` (portal sync), and
+  `kwgn m2u show` (inspect a Maybank2u capture);
 - an **HTTP API** (`api/server.go`).
 
 Storing, classifying and checking the data belongs to **kwgn-ledger** (`../kwgn-ledger`). There is
@@ -118,6 +119,24 @@ TNG CSV exports overlap across files. Every TNG CSV statement uses the sentinel 
 - **The card portal issues its token once per eWallet login.** A second SSO answers `000` with no token, so the token is saved in the session file.
 - **Rows are stored raw and merged by key** (`walletRef`; `cardMfgNo|txSeqNo|txId`; RFID `id`). The eWallet drops rows older than ~13 months, so the on-disk files are the only long-term record; never overwrite them with a fresh pull.
 - kwgn-ledger reads these files through `tng.LoadRows`. RFID tolls also appear in the eWallet history, and card reloads appear on both the eWallet and card side, so only the eWallet is a ledger there.
+
+## Maybank2u between statements (`integrations/m2u`)
+
+`kwgn` does not log in to Maybank2u. The **extension** in `integrations/m2u/extension` (Manifest V3, loaded
+unpacked; fixed ID `ehcmmlpbafhenojikabmgpjihcfcfphn` from the `key` in its manifest, which kwgn-ledger trusts
+on `/api/m2u/*` only) runs in the owner's Chrome. `hook.js` does nothing while the address is `login.do`;
+afterwards it copies the responses of `m2uDashboardNavigation.do` (accounts, balances, card statement date)
+and `m2uAccountInfoTransHistory2.do` (history; `transactionType=unsettledTransactions` is a card's pending
+list), keeping only the request fields in `keptParams`. `worker.js` keeps the visit in session storage and
+posts it to kwgn-ledger (`/api/m2u/preview` for the popup's hints, `/api/m2u/capture` to save and import).
+
+- `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
+  followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,
+  debit-card-only) are ignored. Amounts come from the cash side on cards too, so card amounts are negated.
+- `kwgn m2u show <capture.json>` prints what a capture holds.
+- **No launched browser.** Maybank2u's login stalls in any Chrome started with `--remote-debugging-port`, even
+  with nothing attached (tested 2026-11-25), so a watcher that opens Chrome cannot work. Don't reintroduce one.
+- What the site serves is written up in the docs repo, `m2u-live-feed.md`.
 
 ## Dependencies
 
