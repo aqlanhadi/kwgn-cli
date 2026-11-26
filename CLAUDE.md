@@ -130,7 +130,8 @@ and `m2uAccountInfoTransHistory2.do` (history; `transactionType=unsettledTransac
 list), keeping only the request fields in `keptParams`. `worker.js` keeps the visit in session storage and
 posts it to kwgn-ledger (`/api/m2u/preview` for the popup's hints, `/api/m2u/capture` to save and import),
 by default the main copy on hub.local (`https://your-hub.your-tailnet.ts.net`, so Tailscale must be on); the popup
-can point it elsewhere.
+can point it elsewhere, and "Back to the hub" undoes that. A saved address on this Mac (127.0.0.1 / localhost, from
+before the move) is dropped on start-up, since the Mac's copy is frozen.
 
 - `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
   followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,

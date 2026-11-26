@@ -6,6 +6,17 @@ const STALE_MS = 30 * 60 * 1000; // a capture untouched this long is a previous 
 let queue = Promise.resolve();
 
 const server = async () => (await chrome.storage.local.get("server")).server || DEFAULT_SERVER;
+
+// Since 2026-11-25 the ledger lives on the hub, and the Mac's copy is frozen. An address saved before that (this
+// Mac's own kwgn-ledger) would keep sending there, so it is dropped and the hub is used again.
+const MAC = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/;
+async function backToHub() {
+  const { server: saved } = await chrome.storage.local.get("server");
+  if (saved && MAC.test(saved)) await chrome.storage.local.remove("server");
+}
+backToHub();
+chrome.runtime.onStartup.addListener(backToHub);
+chrome.runtime.onInstalled.addListener(backToHub);
 const getCapture = async () => (await chrome.storage.session.get("capture")).capture || null;
 const badge = (n) => {
   chrome.action.setBadgeText({ text: n ? String(n) : "" });
@@ -97,7 +108,7 @@ async function status() {
   await queue;
   const c = await getCapture();
   const srv = await server();
-  const out = { server: srv, exchanges: c ? c.exchanges.length : 0, started: c && c.started_at, last_at: c && c.touched };
+  const out = { server: srv, hub: srv === DEFAULT_SERVER, exchanges: c ? c.exchanges.length : 0, started: c && c.started_at, last_at: c && c.touched };
   if (c) {
     out.recent = recent(c);
     try {
@@ -135,7 +146,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (sender.id !== chrome.runtime.id || sender.tab) return; // the popup only
   const run = { status, save, reset: async () => { await chrome.storage.session.remove("capture"); badge(0); return {}; },
-    setServer: async () => { await chrome.storage.local.set({ server: (msg.server || DEFAULT_SERVER).replace(/\/+$/, "") }); return {}; } }[msg.type];
+    setServer: async () => {
+      const v = (msg.server || "").trim().replace(/\/+$/, "");
+      if (!v || v === DEFAULT_SERVER) await chrome.storage.local.remove("server");
+      else await chrome.storage.local.set({ server: v });
+      return {};
+    },
+    hub: async () => { await chrome.storage.local.remove("server"); return {}; } }[msg.type];
   if (!run) return;
   run().then(reply, (e) => reply({ error: String(e.message || e) }));
   return true;

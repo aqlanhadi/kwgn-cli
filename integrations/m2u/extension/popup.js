@@ -39,6 +39,7 @@ async function render() {
   if (sent) return;
   const s = await send({ type: "status" });
   $("server").value = s.server || "";
+  $("hubRow").classList.toggle("hidden", !!s.hub);
   setConn(s);
   $("pages").textContent = (s.exchanges || 0).toLocaleString("en-MY");
   const fresh = s.last_at && Date.now() - Date.parse(s.last_at) < 120000;
@@ -162,6 +163,10 @@ $("reset").onclick = async () => {
   sent = false;
   $("msg").textContent = "";
   $("save").textContent = "Send to kwgn-ledger";
+  render();
+};
+$("toHub").onclick = async () => {
+  await send({ type: "hub" });
   render();
 };
 $("setServer").onclick = async () => {
