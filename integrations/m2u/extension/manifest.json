@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "kwgn · Maybank2u reader",
-  "version": "1.1.0",
-  "description": "Reads the balances and transactions Maybank2u pages already load, once you are logged in, and hands them to your kwgn-ledger.",
+  "name": "kwgn \u00b7 Maybank2u reader",
+  "version": "1.2.0",
+  "description": "Reads the balances and transactions Maybank2u pages already load, once you're logged in, and hands them to your kwgn-ledger when you press Send.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvYkpLXOV5KdZVpJHzlfjwkisJ3x7jO1BRfoB3QVnANDPSttIHc1K2QZ0okLSsHsEs9y9JrOHCUvLUNRAlolPYANqflzVm8p6odmTsS3i3hMasnKDElZLDJAeajPaxW/pKABFrGOwELxXMgOPQzqup10kKl9GP32W8PtSURf/0fow+f0FIQHFKFGBgSPjHCt5r7hbk6G94l8H33pqf3h/5JQAjCXPQ8hj0fShmcQOJdAZ6M3lCHee6eoaQ/YnX/3idzanbe59fFPbivN+r8LHJyL/plgq3CD289xe6Oe+nWAUCQ4gS8N8UUCzFgSszC7vbgR70hGDO7rZUdN4ih6XqwIDAQAB",
   "permissions": [
-    "storage"
+    "storage",
+    "favicon"
   ],
   "host_permissions": [
     "https://your-hub.your-tailnet.ts.net/*",
@@ -17,7 +18,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "kwgn · Maybank2u"
+    "default_title": "kwgn \u00b7 Maybank2u"
   },
   "content_scripts": [
     {

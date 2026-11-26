@@ -2,36 +2,174 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<!--
+  The popup, in kwgn's design language (the iOS app and kwgn-ledger's web/DESIGN.md): Fraunces for names and amounts,
+  Borel for the wordmark, the system font for sentences, hairlines, one blue for what's live, green/orange/red only
+  for a state. It shows what the extension reads, what it has read on this visit, and what each account still needs.
+-->
 <style>
-  body { font: 13px -apple-system, system-ui, sans-serif; width: 360px; margin: 0; padding: 12px 14px; color: #1d2320; }
-  h1 { font-size: 14px; margin: 0 0 2px; }
-  .muted { color: #6b746f; }
-  .small { font-size: 11px; }
-  ul { list-style: none; padding: 0; margin: 10px 0; }
-  li { padding: 5px 0; border-top: 1px solid #e6e9e7; }
-  li b { font-weight: 600; }
-  .ok { color: #2f6f4f; } .todo { color: #9a6a00; } .bad { color: #a33; }
-  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #2f6f4f; background: #2f6f4f; color: #fff; cursor: pointer; }
-  button.ghost { background: none; color: #2f6f4f; }
-  button:disabled { opacity: .5; cursor: default; }
-  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-  input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px 6px; }
-  details { margin-top: 12px; }
+  @font-face { font-family: Fraunces; src: url(fonts/fraunces.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: Borel; src: url(fonts/borel.woff2) format("woff2"); }
+  :root {
+    --canvas: #f6f6f4; --surface: #fff; --raised: #efefec; --line: #e3e3df;
+    --ink: #151515; --ink2: #6b6b68; --ink3: #a3a3a0;
+    --blue: #0a66ff; --blue-ink: #0a57d6; --blue-soft: #dce8ff;
+    --ok: #17804a; --todo: #b85407; --bad: #c22520;
+    --mbb: #ffc83d; --mbb-ink: #3a2a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: #111; --surface: #1c1c1c; --raised: #262626; --line: #2e2e2e;
+      --ink: #f2f2f2; --ink2: #9a9a9a; --ink3: #666664;
+      --blue: #2f7bff; --blue-ink: #6aa3ff; --blue-soft: #0b2350;
+      --ok: #3dd68c; --todo: #ff9a55; --bad: #ff7570;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 380px; background: var(--canvas); color: var(--ink);
+    font: 13px/1.45 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+  .serif, .num { font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 0, "WONK" 0; font-optical-sizing: auto; }
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  .muted { color: var(--ink2); } .faint { color: var(--ink3); }
+  .eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; }
+  .mbb { width: 34px; height: 34px; border-radius: 9px; background: var(--mbb); display: grid; place-items: center; overflow: hidden; flex: none; }
+  .mbb img { width: 24px; height: 24px; display: block; }
+  .mbb b { color: var(--mbb-ink); font: 700 15px Fraunces, Georgia, serif; }
+  .title { font-size: 16px; font-weight: 500; line-height: 1.15; }
+  .to { display: flex; align-items: baseline; gap: 4px; color: var(--ink2); font-size: 12px; }
+  .kwgn { font-family: Borel, cursive; font-size: 14px; color: var(--ink); line-height: 1; }
+  .conn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px;
+    font-size: 11.5px; font-weight: 500; white-space: nowrap; background: var(--raised); color: var(--ink2); }
+  .conn i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .conn.ok { color: var(--ok); background: color-mix(in oklab, var(--ok) 13%, transparent); }
+  .conn.bad { color: var(--bad); background: color-mix(in oklab, var(--bad) 13%, transparent); }
+
+  main { padding: 0 12px 12px; display: grid; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .pad { padding: 12px 14px; }
+  .hero { display: flex; align-items: center; gap: 14px; }
+  .big { font-size: 30px; line-height: 1; font-weight: 450; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 0 var(--blue); animation: pulse 1.8s infinite; flex: none; }
+  .live.idle { background: var(--ink3); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--blue) 45%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+  .bar { height: 4px; border-radius: 99px; background: var(--raised); overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; background: var(--blue); border-radius: 99px; transition: width .3s; }
+
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list > li { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .list > li:first-child { border-top: 0; }
+  .acct { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; }
+  .acct .head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .acct .name { min-width: 0; font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 0, "WONK" 0; font-size: 14px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct .bal { font-size: 14px; text-align: right; }
+  .acct .facts { grid-column: 1 / -1; font-size: 12px; color: var(--ink2); }
+  .acct .state { grid-column: 1 / -1; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
+  .ok { color: var(--ok); } .todo { color: var(--todo); } .bad { color: var(--bad); }
+  .kind { flex: none; font-size: 10.5px; padding: 0 6px; border-radius: 99px; background: var(--raised); color: var(--ink2); font-family: system-ui; font-weight: 500; }
+
+  .feed li { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; padding: 6px 14px; font-size: 12px; }
+  .feed .t { color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .feed .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  details.about > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  details.about > summary::-webkit-details-marker { display: none; }
+  details.about > summary::after { content: "›"; margin-left: auto; color: var(--ink3); transition: transform .15s; font-size: 16px; }
+  details.about[open] > summary::after { transform: rotate(90deg); }
+  .rules { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 6px; font-size: 12.5px; }
+  .rules li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; }
+  .shield { width: 16px; height: 16px; color: var(--ok); }
+
+  .actions { display: flex; gap: 8px; align-items: center; }
+  button { font: inherit; font-weight: 500; height: 34px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--ink);
+    background: var(--ink); color: var(--canvas); cursor: pointer; }
+  button.primary { flex: 1; }
+  button.ghost { background: transparent; color: var(--ink2); border-color: var(--line); }
+  button.ghost:hover { color: var(--ink); }
+  button:disabled { opacity: .4; cursor: default; }
+  .msg { font-size: 12px; }
+  .msg:empty { display: none; }
+  details.server { font-size: 12px; }
+  details.server > summary { cursor: pointer; color: var(--ink2); padding: 2px 2px; }
+  .srv { display: flex; gap: 6px; margin-top: 6px; }
+  input { font: inherit; flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); }
+  input:focus { outline: 2px solid color-mix(in oklab, var(--blue) 45%, transparent); outline-offset: 0; border-color: var(--blue); }
+  a { color: var(--blue-ink); text-decoration: none; } a:hover { text-decoration: underline; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-  <h1>kwgn · Maybank2u</h1>
-  <div id="lead" class="muted">Loading…</div>
-  <ul id="accounts"></ul>
-  <div id="msg"></div>
-  <div class="row">
-    <button id="save" disabled>Send to kwgn-ledger</button>
-    <button id="reset" class="ghost">Start over</button>
-  </div>
-  <details>
-    <summary class="muted small">kwgn-ledger address</summary>
-    <div class="row"><input id="server"><button id="setServer" class="ghost">Use</button></div>
-  </details>
+  <header>
+    <div class="mbb" id="mbb"><b>M</b></div>
+    <div>
+      <div class="title serif">Maybank2u</div>
+      <div class="to">read into <span class="kwgn">kwgn</span> <span class="serif" style="font-style: italic">ledger</span></div>
+    </div>
+    <span class="conn" id="conn"><i></i><span>Checking…</span></span>
+  </header>
+
+  <main>
+    <!-- What this visit has read so far -->
+    <section class="card pad" id="heroCard">
+      <div class="hero">
+        <span class="live idle" id="live"></span>
+        <div style="flex: 1; min-width: 0">
+          <div class="eyebrow" id="heroLabel">This visit</div>
+          <div id="heroLine" class="muted">Loading…</div>
+        </div>
+        <div style="text-align: right">
+          <div class="big num" id="pages">0</div>
+          <div class="faint" style="font-size: 11px">pages read</div>
+        </div>
+      </div>
+      <div class="bar hidden" id="bar"><div id="barFill" style="width: 0"></div></div>
+    </section>
+
+    <!-- Each account: what was seen, and what it still needs -->
+    <section class="card hidden" id="acctCard">
+      <div class="pad" style="padding-bottom: 4px"><span class="eyebrow" id="acctLabel">Accounts</span></div>
+      <ul class="list" id="accounts"></ul>
+    </section>
+
+    <!-- What was copied, newest first -->
+    <section class="card hidden" id="feedCard">
+      <div class="pad" style="padding-bottom: 2px"><span class="eyebrow">What it copied</span></div>
+      <ul class="list feed" id="feed" style="padding-bottom: 6px"></ul>
+    </section>
+
+    <!-- What it reads and never touches -->
+    <details class="card about" id="about">
+      <summary>
+        <svg class="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+        What it reads and never touches
+      </summary>
+      <ul class="rules">
+        <li><span class="ok">✓</span><span>Your balances and transactions, as the Maybank2u pages load them.</span></li>
+        <li><span class="ok">✓</span><span>Each card's pending transactions, when you open them.</span></li>
+        <li><span class="muted">✕</span><span>Never your username, password or TAC. It does nothing on the login page.</span></li>
+        <li><span class="muted">✕</span><span>Never clicks, pays or changes anything.</span></li>
+        <li><span class="muted">✕</span><span>Nothing leaves Chrome until you press Send, and then only to your kwgn-ledger.</span></li>
+        <li><span class="faint">·</span><span class="muted">What it reads is forgotten when Chrome closes.</span></li>
+      </ul>
+    </details>
+
+    <div class="msg" id="msg"></div>
+
+    <div class="actions">
+      <button class="primary" id="save" disabled>Send to kwgn-ledger</button>
+      <button class="ghost" id="reset" title="Forget what this visit has read">Start over</button>
+    </div>
+
+    <details class="server">
+      <summary>kwgn-ledger address</summary>
+      <div class="srv"><input id="server" spellcheck="false"><button id="setServer" class="ghost">Use</button></div>
+    </details>
+  </main>
   <script src="popup.js"></script>
 </body>
 </html>

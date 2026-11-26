@@ -135,6 +135,11 @@ can point it elsewhere.
 - `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
   followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,
   debit-card-only) are ignored. Amounts come from the cash side on cards too, so card amounts are negated.
+- The popup (`popup.html`/`popup.js`, in kwgn's design language: Fraunces and Borel in `extension/fonts/`, SIL OFL)
+  says what the extension reads and never touches, and per account what was seen (balance, rows read, rows since the
+  ledger's last statement, from `/api/m2u/preview`) and what it still needs, plus a list of what was copied (page kind
+  and last four digits only). The Maybank mark is Chrome's own copy of the site's icon (the `favicon` permission);
+  the toolbar icon is drawn in `worker.js`, so the extension ships no images.
 - `kwgn m2u show <capture.json>` prints what a capture holds.
 - **No launched browser.** Maybank2u's login stalls in any Chrome started with `--remote-debugging-port`, even
   with nothing attached (tested 2026-11-25), so a watcher that opens Chrome cannot work. Don't reintroduce one.

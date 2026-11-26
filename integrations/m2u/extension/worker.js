@@ -9,8 +9,43 @@ const server = async () => (await chrome.storage.local.get("server")).server || 
 const getCapture = async () => (await chrome.storage.session.get("capture")).capture || null;
 const badge = (n) => {
   chrome.action.setBadgeText({ text: n ? String(n) : "" });
-  chrome.action.setBadgeBackgroundColor({ color: "#2f6f4f" });
+  chrome.action.setBadgeBackgroundColor({ color: "#0a66ff" });
+  chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
 };
+
+// The toolbar icon, drawn here so the extension ships no images: kwgn's mark (an ink tile with a k) and Maybank's
+// yellow corner, the same as the web app's favicon.
+function drawIcon(size) {
+  const c = new OffscreenCanvas(size, size);
+  const g = c.getContext("2d");
+  const k = size / 32;
+  g.fillStyle = "#151515";
+  g.beginPath();
+  g.roundRect(0, 0, size, size, 8 * k);
+  g.fill();
+  g.strokeStyle = "#f6f6f4";
+  g.lineWidth = 3.2 * k;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(9 * k, 25 * k); g.lineTo(9 * k, 7 * k);
+  g.moveTo(9 * k, 18 * k); g.lineTo(18 * k, 11 * k);
+  g.moveTo(12.5 * k, 15.5 * k); g.lineTo(20 * k, 25 * k);
+  g.stroke();
+  g.fillStyle = "#ffc83d";
+  g.beginPath();
+  g.arc(24 * k, 8 * k, 3.4 * k, 0, Math.PI * 2);
+  g.fill();
+  return g.getImageData(0, 0, size, size);
+}
+const setIcon = () => {
+  try {
+    chrome.action.setIcon({ imageData: { 16: drawIcon(16), 32: drawIcon(32), 48: drawIcon(48) } });
+  } catch {}
+};
+setIcon();
+chrome.runtime.onStartup.addListener(setIcon);
+chrome.runtime.onInstalled.addListener(setIcon);
 
 function add(ex) {
   queue = queue.then(async () => {
@@ -36,15 +71,49 @@ async function post(path, body) {
   return j;
 }
 
+// What was copied, newest first, for the popup: one line per run of pages from the same view. Only the kind of page,
+// the account's last four digits and its name; never the response itself.
+function recent(c) {
+  const out = [];
+  for (const ex of c.exchanges) {
+    const p = ex.params || {};
+    let kind = "balances";
+    if (ex.endpoint.endsWith("TransHistory2.do")) {
+      if (p.transactionType && p.transactionType !== "unsettledTransactions") continue; // a filtered view
+      kind = p.transactionType ? "pending" : "history";
+    }
+    const digits = String(p.displayNumber || p.accountNumber || "").replace(/\D/g, "");
+    const last4 = kind === "balances" ? "" : digits.slice(-4);
+    const prev = out[out.length - 1];
+    if (prev && prev.kind === kind && prev.last4 === last4) {
+      prev.pages++;
+      prev.at = ex.at;
+    } else out.push({ kind, last4, name: p.FDName || "", at: ex.at, pages: 1 });
+  }
+  return out.reverse().slice(0, 8);
+}
+
 async function status() {
   await queue;
   const c = await getCapture();
-  const out = { server: await server(), exchanges: c ? c.exchanges.length : 0, started: c && c.started_at };
-  if (!c) return out;
-  try {
-    out.preview = await post("/api/m2u/preview", c);
-  } catch (e) {
-    out.offline = String(e.message || e);
+  const srv = await server();
+  const out = { server: srv, exchanges: c ? c.exchanges.length : 0, started: c && c.started_at, last_at: c && c.touched };
+  if (c) {
+    out.recent = recent(c);
+    try {
+      out.preview = await post("/api/m2u/preview", c);
+      out.reachable = true;
+    } catch (e) {
+      out.offline = String(e.message || e);
+    }
+  }
+  if (!out.preview) {
+    try {
+      out.reachable = (await fetch(srv + "/api/session", { cache: "no-store" })).ok;
+    } catch (e) {
+      out.reachable = false;
+      out.offline = out.offline || String(e.message || e);
+    }
   }
   return out;
 }
