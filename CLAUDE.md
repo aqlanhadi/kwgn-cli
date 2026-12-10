@@ -133,6 +133,13 @@ by default the main copy on hub.local (`https://your-hub.your-tailnet.ts.net`, s
 can point it elsewhere, and "Back to the hub" undoes that. A saved address on this Mac (127.0.0.1 / localhost, from
 before the move) is dropped on start-up, since the Mac's copy is frozen.
 
+- **A restart mid-visit** (Reload in `chrome://extensions`, an update) cuts the open Maybank2u tabs off: `relay.js`
+  there can't reach the extension ("Extension context invalidated") and the visit so far is gone (session storage
+  starts empty). The cut-off relay stops listening, and `worker.js` puts a fresh `relay.js` into each open
+  Maybank2u tab on `onInstalled` (the `scripting` permission and the site's host permission), so pages read after
+  the restart are kept without reloading the tab: `hook.js` lives in the page and never stopped. The worker keeps an
+  exchange once even if two relays pass it, and a page that fails to save doesn't stall the ones after it.
+
 - `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
   followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,
   debit-card-only) are ignored. Amounts come from the cash side on cards too, so card amounts are negated.

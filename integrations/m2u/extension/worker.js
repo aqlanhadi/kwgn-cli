@@ -58,18 +58,41 @@ setIcon();
 chrome.runtime.onStartup.addListener(setIcon);
 chrome.runtime.onInstalled.addListener(setIcon);
 
+// One exchange is kept once, even if two relays in a tab both pass it on.
+const same = (a, b) => a.at === b.at && a.endpoint === b.endpoint && JSON.stringify(a.params) === JSON.stringify(b.params);
+
 function add(ex) {
-  queue = queue.then(async () => {
-    let c = await getCapture();
-    const now = new Date().toISOString();
-    if (!c || Date.now() - Date.parse(c.touched) > STALE_MS) c = { source: "m2u", version: 1, started_at: now, exchanges: [] };
-    c.exchanges.push(ex);
-    c.touched = now;
-    await chrome.storage.session.set({ capture: c });
-    badge(c.exchanges.length);
-  });
+  queue = queue
+    .then(async () => {
+      let c = await getCapture();
+      const now = new Date().toISOString();
+      if (!c || Date.now() - Date.parse(c.touched) > STALE_MS) c = { source: "m2u", version: 1, started_at: now, exchanges: [] };
+      if (c.exchanges.some((e) => same(e, ex))) return;
+      c.exchanges.push(ex);
+      c.touched = now;
+      await chrome.storage.session.set({ capture: c });
+      badge(c.exchanges.length);
+    })
+    // One page that fails to keep must not stop every page after it: a rejected queue would never run again.
+    .catch((e) => console.warn("kwgn: a page wasn't kept:", e));
   return queue;
 }
+
+// A restart (Reload in chrome://extensions, an update) cuts the open Maybank2u tabs off from the extension: their
+// relay can't reach it any more, and what they read is lost until each tab is reloaded. hook.js lives in the page
+// and keeps copying, so a fresh relay in each open tab is all it takes. What this visit had read before the restart
+// is gone either way (session storage starts empty).
+async function reattach() {
+  const tabs = await chrome.tabs.query({ url: "https://www.maybank2u.com.my/*" });
+  for (const t of tabs) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["relay.js"] });
+    } catch (e) {
+      console.warn("kwgn: couldn't reconnect a Maybank2u tab:", e);
+    }
+  }
+}
+chrome.runtime.onInstalled.addListener(reattach);
 
 async function post(path, body) {
   const r = await fetch((await server()) + path, {
