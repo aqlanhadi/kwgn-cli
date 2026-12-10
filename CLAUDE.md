@@ -143,6 +143,14 @@ before the move) is dropped on start-up, since the Mac's copy is frozen.
 - `m2u.Parse` turns a `Capture` into a `Snapshot`: per account the balance shown and the listings, each
   followed page by page from its first page along the cursor (`retrievalReference`). Filtered views (M2U-only,
   debit-card-only) are ignored. Amounts come from the cash side on cards too, so card amounts are negated.
+- **Other currencies.** `amount` is always RM (`amountCurrency` "RM" on every row seen). A row spent abroad also
+  carries `Row.Foreign`: hundredths of that currency (two places for every currency, IDR included), in the row's
+  sign, and the ISO code. Cards give it in `foreignAmount` / `foreignAmountCurrency`, whose label is HTML-escaped
+  display text that differs between lists for one currency (posted `S&#36;`, `US&#36;`; held `SGD`), mapped in
+  `currencySymbols`; an unknown label is kept as shown, with a warning. The deposit side leaves those fields empty
+  and prints it in the description only: a cross-border QR ends `*IDR 200000.00`, a debit card abroad starts
+  `SGD15.75 `, read only for codes in `knownCurrencies`. `Description` is never changed by this: kwgn-ledger keys
+  pending rows on it.
 - The popup (`popup.html`/`popup.js`, in kwgn's design language: Fraunces and Borel in `extension/fonts/`, SIL OFL)
   says what the extension reads and never touches, and per account what was seen (balance, rows read, rows since the
   ledger's last statement, from `/api/m2u/preview`) and what it still needs, plus a list of what was copied (page kind

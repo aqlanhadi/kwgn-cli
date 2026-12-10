@@ -3,8 +3,10 @@ package m2u
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,6 +68,22 @@ type Row struct {
 	// debit is negative; on a card a purchase is positive. The site serves
 	// both from the cash side, so card amounts are negated here.
 	Amount int64 `json:"amount"`
+	// Foreign is the row in the currency it was spent in, where the site
+	// says; nil for ringgit. Amount stays what the bank charged in RM.
+	Foreign *Foreign `json:"foreign,omitempty"`
+}
+
+// Foreign is an amount in another currency. Cards carry it in their own
+// fields (posted rows label it "S$" / "US$", held rows "SGD"); the deposit side
+// prints it in the description only: a cross-border QR ends "*IDR 200000.00",
+// a debit card abroad starts "SGD15.75 ".
+type Foreign struct {
+	// Amount in hundredths of the currency, as the site prints every
+	// currency to two places (IDR included), in the row's own sign.
+	Amount int64 `json:"amount"`
+	// Currency is the ISO 4217 code; a card label the parser can't map is
+	// kept as shown, with a warning.
+	Currency string `json:"currency"`
 }
 
 // Type is "debit" or "credit" in the issuer's terms.
@@ -208,9 +226,14 @@ func Parse(c *Capture) *Snapshot {
 			if kind == "card" {
 				amt = -amt
 			}
+			desc := clean(t.Description)
+			fx, w := foreignOf(t.ForeignAmount, t.ForeignAmountCurrency, desc, amt)
+			if w != "" {
+				warn("a row on %s (%s): %s", a.Last4, desc, w)
+			}
 			pg.rows = append(pg.rows, Row{
 				Date: shortDate(t.TransactionDate), PostingDate: shortDate(t.PostingDate),
-				Description: clean(t.Description), Amount: amt,
+				Description: desc, Amount: amt, Foreign: fx,
 			})
 		}
 		l.pages[pg.cursor] = pg // a page opened twice: the later one stands
@@ -310,10 +333,12 @@ type history struct {
 		RetrievalReference string   `json:"retrievalReference"`
 	} `json:"reqInfo"`
 	Transaction []struct {
-		Amount          json.RawMessage `json:"amount"`
-		TransactionDate string          `json:"transactionDate"`
-		PostingDate     string          `json:"postingDate"`
-		Description     string          `json:"description"`
+		Amount                json.RawMessage `json:"amount"`
+		TransactionDate       string          `json:"transactionDate"`
+		PostingDate           string          `json:"postingDate"`
+		Description           string          `json:"description"`
+		ForeignAmount         json.RawMessage `json:"foreignAmount"`
+		ForeignAmountCurrency json.RawMessage `json:"foreignAmountCurrency"`
 	} `json:"transaction"`
 }
 
@@ -375,6 +400,126 @@ func sen(raw json.RawMessage) (int64, bool) {
 		n = -n
 	}
 	return n, true
+}
+
+// rawText reads a JSON string (or a bare value) as text.
+func rawText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	s = strings.TrimSpace(string(raw))
+	if s == "null" {
+		return ""
+	}
+	return strings.Trim(s, `"`)
+}
+
+// hundredths reads "-832700.0", 1.0, "1,104,000.00" or "-1.25E7" as hundredths.
+// present is false for an empty field ("", "None", null); ok is false when a
+// present value isn't a whole number of hundredths.
+func hundredths(raw json.RawMessage) (v int64, present, ok bool) {
+	s := strings.ReplaceAll(rawText(raw), ",", "")
+	if s == "" || strings.EqualFold(s, "none") {
+		return 0, false, false
+	}
+	d, err := decimal.NewFromString(s)
+	if err != nil {
+		return 0, true, false
+	}
+	h := d.Shift(2)
+	if !h.Equal(h.Truncate(0)) {
+		return 0, true, false
+	}
+	return h.IntPart(), true, true
+}
+
+// currencySymbols maps the labels Maybank2u shows (HTML-escaped: "S&#36;")
+// to ISO 4217 codes. "$" and "¥" are left out: each names more than one.
+var currencySymbols = map[string]string{
+	"S$": "SGD", "US$": "USD", "A$": "AUD", "AU$": "AUD", "HK$": "HKD", "NT$": "TWD", "NZ$": "NZD", "C$": "CAD",
+	"CA$": "CAD", "RP": "IDR", "€": "EUR", "£": "GBP", "฿": "THB", "₩": "KRW", "₱": "PHP", "₫": "VND", "₹": "INR",
+	"RM": "MYR",
+}
+
+var isoCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// currencyCode maps a site label to its ISO code, or "" when it can't.
+func currencyCode(label string) string {
+	l := strings.ToUpper(strings.TrimSpace(html.UnescapeString(label)))
+	if c, ok := currencySymbols[l]; ok {
+		return c
+	}
+	if isoCode.MatchString(l) {
+		return l
+	}
+	return ""
+}
+
+// knownCurrencies gates the codes read out of a description, where three
+// capitals followed by a number could be anything else.
+var knownCurrencies = map[string]bool{}
+
+func init() {
+	for _, c := range strings.Fields(`AED AUD BDT BHD BND CAD CHF CNY CZK DKK EGP EUR GBP HKD HUF IDR ILS INR ISK JOD JPY
+		KHR KRW KWD LAK LKR MAD MMK MOP MVR MXN NOK NPR NZD OMR PHP PKR PLN QAR SAR SEK SGD THB TRY TWD USD VND ZAR`) {
+		knownCurrencies[c] = true
+	}
+}
+
+var (
+	// "QR34875448 UNIQLO GRAND BATAM *IDR 200000.00", "…RESTAURANT P*SGD 12.50"
+	fxSuffix = regexp.MustCompile(`\* ?([A-Z]{3}) ?([0-9][0-9,]*\.[0-9]{2})$`)
+	// "SGD15.75 COGOLINKS*FIRST BOW* , SG"
+	fxPrefix = regexp.MustCompile(`^([A-Z]{3}) ?([0-9][0-9,]*\.[0-9]{2}) `)
+)
+
+// foreignOf reads a row's amount in another currency: the card fields, or
+// else the deposit side's description. The sign follows the RM amount. The
+// warning is for something present but unreadable, never for ringgit.
+func foreignOf(rawAmt, rawLabel json.RawMessage, desc string, amt int64) (*Foreign, string) {
+	var v int64
+	var cur, warning string
+	h, present, ok := hundredths(rawAmt)
+	switch {
+	case present && !ok:
+		return nil, fmt.Sprintf("its amount in another currency could not be read (%s)", string(rawAmt))
+	case ok && h != 0:
+		label := rawText(rawLabel)
+		cur = currencyCode(label)
+		if cur == "" {
+			cur = strings.TrimSpace(html.UnescapeString(label))
+			if cur == "" {
+				return nil, fmt.Sprintf("an amount in another currency (%s) with no currency", string(rawAmt))
+			}
+			warning = fmt.Sprintf("a currency label the parser doesn't know (%q), kept as shown", cur)
+		}
+		v = h
+	}
+	if cur == "" {
+		m := fxSuffix.FindStringSubmatch(desc)
+		if m == nil {
+			m = fxPrefix.FindStringSubmatch(desc)
+		}
+		if m == nil || !knownCurrencies[m[1]] {
+			return nil, ""
+		}
+		h, _, ok := hundredths(json.RawMessage(strconv.Quote(m[2])))
+		if !ok || h == 0 {
+			return nil, ""
+		}
+		cur, v = m[1], h
+	}
+	if cur == "MYR" {
+		return nil, warning
+	}
+	if v < 0 {
+		v = -v
+	}
+	if amt < 0 {
+		v = -v
+	}
+	return &Foreign{Amount: v, Currency: cur}, warning
 }
 
 // shortDate reads "7 Nov 2026" / "07 Nov 2026".

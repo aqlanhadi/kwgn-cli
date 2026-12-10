@@ -109,3 +109,87 @@ func TestCleanKeepsOnlyWhatACaptureMayHold(t *testing.T) {
 		t.Errorf("params %v: session fields must be dropped", p)
 	}
 }
+
+// Shapes as served on 2026-12-10 (a trip to Batam and Singapore); merchants and numbers invented.
+func TestForeignOf(t *testing.T) {
+	cases := []struct {
+		name, amt, label, desc string
+		rm                     int64 // the row's RM amount, issuer sign
+		want                   *Foreign
+		warns                  bool
+	}{
+		{"card, posted, S$", `"-210.0"`, `"S&#36;"`, "NETS RETAIL*SHOP AP SINGAPORE SG", 69761, &Foreign{21000, "SGD"}, false},
+		{"card refund", `"1.0"`, `"S&#36;"`, "BIKE SHARE AP SG SG", -325, &Foreign{-100, "SGD"}, false},
+		{"card, held, SGD", `"-282.33"`, `"SGD"`, "HOTEL BOOKING AMSTERDAM 1017 CE 000", 90401, &Foreign{28233, "SGD"}, false},
+		{"card, US$", `"-21.6"`, `"US&#36;"`, "SOME SUB SAN FRANCISCOUS", 9034, &Foreign{2160, "USD"}, false},
+		{"card, IDR", `"-832700.0"`, `"IDR"`, "SEAFOOD AP BATAM ID", 19485, &Foreign{83270000, "IDR"}, false},
+		{"card, IDR in exponent form", `"-1.25E7"`, `"IDR"`, "HOTEL AP BATAM ID", 290000, &Foreign{1250000000, "IDR"}, false},
+		{"card, IDR as a number with separators", `"1,104,000.00"`, `"IDR"`, "HOTEL AP BATAM ID", 25382, &Foreign{110400000, "IDR"}, false},
+		{"card, ringgit (None)", `"None"`, `"None"`, "ECS* SETEL KUALA LUMPUR MY", 5000, nil, false},
+		{"card, ringgit (-0.0)", `"-0.0"`, `null`, "SHOP KUALA LUMPUR MY", 5000, nil, false},
+		{"card, ringgit (empty)", `""`, `""`, "SHOP KUALA LUMPUR MY", 5000, nil, false},
+		{"card, an unknown label", `"-9.0"`, `"Z&#36;"`, "SHOP", 300, &Foreign{900, "Z$"}, true},
+		{"card, an unreadable amount", `"abc"`, `"SGD"`, "SHOP", 300, nil, true},
+		{"card, an amount but no label", `"-9.0"`, `""`, "SHOP", 300, nil, true},
+		{"MAE, QR abroad", `""`, `""`, "QR12345678 SOME SHOP GRAND BATAM *IDR 200000.00", -4568, &Foreign{-20000000, "IDR"}, false},
+		{"MAE, QR abroad, joined", `""`, `""`, "QR12345678 SOME RESTAURANT P*SGD 12.50", -4062, &Foreign{-1250, "SGD"}, false},
+		{"MAE, debit card abroad", `""`, `""`, "SGD15.75 SOME CAFE*FIRST BOW* , SG", -5178, &Foreign{-1575, "SGD"}, false},
+		{"MAE, a refund abroad", `""`, `""`, "QR12345678 SOME SHOP *IDR 20000.00", 460, &Foreign{2000000, "IDR"}, false},
+		{"MAE, a rent note", `""`, `""`, "MBB CT SOMEONE BINTI X* DEC 2026 RENT", -170000, nil, false},
+		{"MAE, a QR reference", `""`, `""`, "DUITNOW QR SOME STALL * QR80303502", -950, nil, false},
+		{"MAE, three capitals that aren't a currency", `""`, `""`, "SOMETHING *ABC 12.50", -950, nil, false},
+		{"MAE, ringgit spelled out", `""`, `""`, "SOMETHING *MYR 12.50", -950, nil, false},
+	}
+	for _, c := range cases {
+		got, w := foreignOf(json.RawMessage(c.amt), json.RawMessage(c.label), c.desc, c.rm)
+		if (w != "") != c.warns {
+			t.Errorf("%s: warning %q", c.name, w)
+		}
+		switch {
+		case (got == nil) != (c.want == nil):
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		case got != nil && *got != *c.want:
+			t.Errorf("%s: got %+v, want %+v", c.name, *got, *c.want)
+		}
+	}
+}
+
+func TestParseKeepsForeign(t *testing.T) {
+	card := func(tt string) map[string]string {
+		return map[string]string{"displayNumber": "xxxx-xxxx-xxxx-1111", "type": "C", "accountType": "C", "timeSpan": "30", "transactionType": tt}
+	}
+	dep := map[string]string{"displayNumber": "112233445500", "type": "D", "timeSpan": "30"}
+	c := &Capture{Exchanges: []Exchange{
+		ex(EndpointHistory, card(""), `{"reqInfo":{"showMore":false},"transaction":[
+			{"foreignAmount":"-282.33","foreignAmountCurrency":"S&#36;","amount":"-926.75","amountCurrency":"RM","transactionDate":"24 Nov 2026","postingDate":"24 Nov 2026","description":"HOTEL ON BOOKING AMSTERDAM NL"},
+			{"foreignAmount":"-0.0","foreignAmountCurrency":"None","amount":"-50.0","amountCurrency":"RM","transactionDate":"23 Nov 2026","postingDate":"23 Nov 2026","description":"ECS* SETEL MY"}]}`),
+		ex(EndpointHistory, card("unsettledTransactions"), `{"reqInfo":{"showMore":false},"transaction":[
+			{"foreignAmount":"-282.33","foreignAmountCurrency":"SGD","amount":"-904.01","amountCurrency":"RM","transactionDate":"24 Nov 2026","description":"HOTEL BOOKING AMSTERDAM 1017 CE 000"}]}`),
+		ex(EndpointHistory, dep, `{"reqInfo":{"showMore":false},"transaction":[
+			{"foreignAmount":"","foreignAmountCurrency":"","amount":"-45.68","amountCurrency":"RM","transactionDate":"2 Dec 2026","postingDate":"2 Dec 2026","description":"QR12345678 SOME SHOP GRAND BATAM *IDR 200000.00"}]}`),
+	}}
+	s := Parse(c)
+	if len(s.Warnings) != 0 {
+		t.Fatalf("warnings: %v", s.Warnings)
+	}
+	var k, d *Account
+	for _, a := range s.Accounts {
+		if a.Kind == "card" {
+			k = a
+		} else {
+			d = a
+		}
+	}
+	if f := k.Posted.Rows[0].Foreign; f == nil || *f != (Foreign{28233, "SGD"}) || k.Posted.Rows[0].Amount != 92675 {
+		t.Errorf("posted card row: %+v %+v", k.Posted.Rows[0], f)
+	}
+	if k.Posted.Rows[1].Foreign != nil {
+		t.Errorf("a ringgit row has no foreign amount: %+v", k.Posted.Rows[1].Foreign)
+	}
+	if f := k.Held.Rows[0].Foreign; f == nil || *f != (Foreign{28233, "SGD"}) {
+		t.Errorf("held card row: %+v", f)
+	}
+	if f := d.Posted.Rows[0].Foreign; f == nil || *f != (Foreign{-20000000, "IDR"}) || d.Posted.Rows[0].Description != "QR12345678 SOME SHOP GRAND BATAM *IDR 200000.00" {
+		t.Errorf("deposit row: %+v %+v", d.Posted.Rows[0], f)
+	}
+}
