@@ -129,7 +129,8 @@ afterwards it copies the responses of `m2uDashboardNavigation.do` (accounts, bal
 and `m2uAccountInfoTransHistory2.do` (history; `transactionType=unsettledTransactions` is a card's pending
 list), keeping only the request fields in `keptParams`. `worker.js` keeps the visit in session storage and
 posts it to kwgn-ledger (`/api/m2u/preview` for the popup's hints, `/api/m2u/capture` to save and import),
-by default the main copy on hub.local (`https://your-hub.your-tailnet.ts.net`, so Tailscale must be on); the popup
+by default the main copy on hub.local (its `*.ts.net` address, set in the untracked `extension/local.js` copied
+from `local.example.js`, so Tailscale must be on); the popup
 can point it elsewhere, and "Back to the hub" undoes that. A saved address on this Mac (127.0.0.1 / localhost, from
 before the move) is dropped on start-up, since the Mac's copy is frozen.
 

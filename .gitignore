@@ -42,3 +42,6 @@ Thumbs.db
 # Built CLI
 /kwgn
 
+
+# The extension's hub address (see integrations/m2u/extension/local.example.js)
+/integrations/m2u/extension/local.js

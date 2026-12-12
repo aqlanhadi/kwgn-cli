@@ -1,7 +1,9 @@
 // Keeps the capture of this visit (in session storage: gone when Chrome
-// closes) and talks to kwgn-ledger: by default the main copy on hub.local,
-// reachable through Tailscale (change it under "kwgn-ledger address").
-const DEFAULT_SERVER = "https://your-hub.your-tailnet.ts.net";
+// closes) and talks to kwgn-ledger: by default the main copy on the hub, reachable through Tailscale (change
+// it under "kwgn-ledger address"). The hub's address isn't committed: it comes from local.js (untracked; copy
+// local.example.js), and without one the default is a kwgn-ledger on this machine.
+try { importScripts("local.js"); } catch (_) { /* no local.js */ }
+const DEFAULT_SERVER = self.KWGN_SERVER || "http://127.0.0.1:8484";
 const STALE_MS = 30 * 60 * 1000; // a capture untouched this long is a previous visit
 let queue = Promise.resolve();
 

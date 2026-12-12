@@ -11,7 +11,7 @@
   ],
   "host_permissions": [
     "https://www.maybank2u.com.my/*",
-    "https://your-hub.your-tailnet.ts.net/*",
+    "https://*.ts.net/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
