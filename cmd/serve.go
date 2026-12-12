@@ -4,7 +4,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/aqlanhadi/kwgn/api"
+	"github.com/aqlanhadi/kwgn-cli/api"
 	"github.com/spf13/cobra"
 )
 

@@ -89,7 +89,7 @@ curl -F "file=@/path/to/statement.pdf" \
 ## Library use
 
 ```go
-import "github.com/aqlanhadi/kwgn/extractor"
+import "github.com/aqlanhadi/kwgn-cli/extractor"
 
 statements, err := extractor.ExtractFile("statement.pdf") // every statement in one file
 results, err := extractor.ExtractDir("./statements")      // per-file results, failures included

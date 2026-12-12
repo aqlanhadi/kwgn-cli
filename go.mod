@@ -1,4 +1,4 @@
-module github.com/aqlanhadi/kwgn
+module github.com/aqlanhadi/kwgn-cli
 
 go 1.24.0
 

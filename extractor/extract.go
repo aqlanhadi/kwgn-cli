@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/aqlanhadi/kwgn/extractor/common"
-	"github.com/aqlanhadi/kwgn/extractor/mbb_2_cc"
-	"github.com/aqlanhadi/kwgn/extractor/mbb_mae_and_casa"
-	"github.com/aqlanhadi/kwgn/extractor/tng"
-	"github.com/aqlanhadi/kwgn/extractor/tng_csv_export"
-	"github.com/aqlanhadi/kwgn/extractor/tng_email"
+	"github.com/aqlanhadi/kwgn-cli/extractor/common"
+	"github.com/aqlanhadi/kwgn-cli/extractor/mbb_2_cc"
+	"github.com/aqlanhadi/kwgn-cli/extractor/mbb_mae_and_casa"
+	"github.com/aqlanhadi/kwgn-cli/extractor/tng"
+	"github.com/aqlanhadi/kwgn-cli/extractor/tng_csv_export"
+	"github.com/aqlanhadi/kwgn-cli/extractor/tng_email"
 )
 
 // Removed StatementWithoutTransactions struct as we'll use maps for marshalling

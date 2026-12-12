@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aqlanhadi/kwgn/extractor/common"
+	"github.com/aqlanhadi/kwgn-cli/extractor/common"
 )
 
 type config struct {

@@ -41,8 +41,8 @@ import (
     "encoding/json"
     "net/http"
     
-    "github.com/aqlanhadi/kwgn/extractor"
-    "github.com/aqlanhadi/kwgn/extractor/common"
+    "github.com/aqlanhadi/kwgn-cli/extractor"
+    "github.com/aqlanhadi/kwgn-cli/extractor/common"
 )
 
 type Config struct {
@@ -84,7 +84,7 @@ func (c *Client) SendStatement(stmt common.Statement) error {
 package cmd
 
 import (
-    "github.com/aqlanhadi/kwgn/integrations/webhook"
+    "github.com/aqlanhadi/kwgn-cli/integrations/webhook"
     "github.com/spf13/cobra"
 )
 

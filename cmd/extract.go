@@ -3,7 +3,7 @@ package cmd
 import (
 	"log"
 
-	"github.com/aqlanhadi/kwgn/extractor"
+	"github.com/aqlanhadi/kwgn-cli/extractor"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )

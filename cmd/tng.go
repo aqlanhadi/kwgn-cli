@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aqlanhadi/kwgn/integrations/tng"
+	"github.com/aqlanhadi/kwgn-cli/integrations/tng"
 	"github.com/spf13/cobra"
 )
 

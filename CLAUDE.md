@@ -5,7 +5,7 @@ Guidance for Claude Code in this repository.
 ## What this is
 
 **kwgn** extracts structured data from Malaysian financial statements, and does nothing else.
-It is a Go module (`github.com/aqlanhadi/kwgn`) with three faces:
+It is a Go module (`github.com/aqlanhadi/kwgn-cli`) with three faces:
 
 - a **library**, `extractor.ExtractFile` / `extractor.ExtractDir`, which kwgn-ledger imports;
 - a **CLI**: `kwgn extract` (JSON to stdout), `kwgn serve` (HTTP `POST /extract`), `kwgn tng` (portal sync), and

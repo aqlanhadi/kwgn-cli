@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/aqlanhadi/kwgn/integrations/m2u"
+	"github.com/aqlanhadi/kwgn-cli/integrations/m2u"
 	"github.com/spf13/cobra"
 )
 

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/aqlanhadi/kwgn/cmd"
+	"github.com/aqlanhadi/kwgn-cli/cmd"
 )
 
 var version = "dev"

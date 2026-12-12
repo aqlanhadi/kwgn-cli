@@ -3,7 +3,7 @@ package extractor
 import (
 	"testing"
 
-	"github.com/aqlanhadi/kwgn/extractor/common"
+	"github.com/aqlanhadi/kwgn-cli/extractor/common"
 	"github.com/shopspring/decimal"
 )
 

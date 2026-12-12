@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/aqlanhadi/kwgn/extractor"
-	"github.com/aqlanhadi/kwgn/extractor/common"
+	"github.com/aqlanhadi/kwgn-cli/extractor"
+	"github.com/aqlanhadi/kwgn-cli/extractor/common"
 )
 
 // Config holds the API server configuration
